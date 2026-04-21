@@ -21,6 +21,16 @@ import (
 	"github.com/rclone/rclone/vfs"
 )
 
+// adjustXML applies compatibility fixes to marshaled XML for DLNA clients
+// that have strict or non-standard XML parsing requirements.
+func adjustXML(xmlData []byte) string {
+	xmlStr := string(xmlData)
+	// Samsung TV compatibility: replace numeric quote entity with named entity.
+	// Samsung TVs have strict XML parsers that fail on &#34; but accept &quot;
+	xmlStr = strings.ReplaceAll(xmlStr, "&#34;", "&quot;")
+	return xmlStr
+}
+
 type contentDirectoryService struct {
 	*server
 	upnp.Eventing
@@ -332,9 +342,11 @@ func (cds *contentDirectoryService) Handle(action string, argsXML []byte, r *htt
 			if err != nil {
 				return nil, err
 			}
+			// Apply compatibility adjustments for strict DLNA clients
+			resultStr := adjustXML(result)
 			// Argument order must match SCPD definition in ContentDirectory.xml
 			return soapArgs(
-				"Result", didlLite(string(result)),
+				"Result", didlLite(resultStr),
 				"NumberReturned", fmt.Sprint(len(objs)),
 				"TotalMatches", fmt.Sprint(totalMatches),
 				"UpdateID", cds.updateIDString(),
@@ -353,9 +365,11 @@ func (cds *contentDirectoryService) Handle(action string, argsXML []byte, r *htt
 			if err != nil {
 				return nil, err
 			}
+			// Apply compatibility adjustments for strict DLNA clients
+			resultStr := adjustXML(result)
 			// Argument order must match SCPD definition in ContentDirectory.xml
 			return soapArgs(
-				"Result", didlLite(string(result)),
+				"Result", didlLite(resultStr),
 				"NumberReturned", "1",
 				"TotalMatches", "1",
 				"UpdateID", cds.updateIDString(),
